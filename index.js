@@ -10,7 +10,25 @@ const {Client} = require("ssh2")
 
 const app = express();
 const server = http.createServer(app);
-const wss = new WebSocket.Server({ server });
+const wss = new WebSocket.Server({ noServer: true });
+const cameraWss = new WebSocket.Server({ noServer: true });
+
+server.on("upgrade", (req, socket, head) => {
+    const { pathname } = new URL(req.url, `http://${req.headers.host}`);
+
+    if (pathname === "/") {
+        wss.handleUpgrade(req, socket, head, (ws) => {
+            wss.emit("connection", ws, req);
+        });
+    } else if (pathname === "/camera") {
+        cameraWss.handleUpgrade(req, socket, head, (ws) => {
+            cameraWss.emit("connection", ws, req);
+        });
+    } else {
+        socket.write("HTTP/1.1 404 Not Found\r\n\r\n");
+        socket.destroy();
+    }
+});
 
 dotenv.config()
 
@@ -72,6 +90,37 @@ app.post("/auth", async (req,res)=>{
 })
 
 let wsClients = [];
+
+cameraWss.on("connection", (ws, req) => {
+    const params = new URLSearchParams(req.url.replace(/^.*\?/, ''));
+    const token = params.get('token');
+
+    let user;
+    try {
+        user = jwt.verify(token, process.env.JWT_SECRET_KEY);
+    } catch {
+        ws.close(1008, "Unauthorized!");
+        return;
+    }
+
+    console.log(`Camera WS connected (${user.role})`);
+
+    ws.on("message", (data, isBinary) => {
+        if (user.role !== "rover") return;
+
+        cameraWss.clients.forEach((client) => {
+            if (client === ws || client.readyState !== WebSocket.OPEN) return;
+
+            if (client.bufferedAmount > 1024 * 512) return;
+
+            client.send(data, { binary: isBinary });
+        });
+    });
+
+    ws.on("close", () => {
+        console.log(`Camera WS disconnected (${user.role})`);
+    });
+});
 
 wss.on("connection", (ws, req) => {
     const params = new URLSearchParams(req.url.replace(/^.*\?/, ''));
