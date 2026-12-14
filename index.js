@@ -61,7 +61,7 @@ app.post("/auth", async (req,res)=>{
             {expiresIn: "6h", issuer: "Rcon-api"}
         )
 
-        return res.json({ access_token: token, expires_in: 2160 });
+        return res.json({ access_token: token, expires_in: 21600 });
     }
 
     if (type === "webapp"){
@@ -83,7 +83,7 @@ app.post("/auth", async (req,res)=>{
             {expiresIn: "6h", issuer: "Rcon-api"}
         )
 
-        return res.json({ access_token: token, expires_in: 2160 });
+        return res.json({ access_token: token, expires_in: 21600 });
     }
 
     res.status(400).json({ error: "Invalid auth type" });
