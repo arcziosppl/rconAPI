@@ -7,6 +7,9 @@ const dotenv = require("dotenv")
 const url = require("node:url");
 const e = require("express");
 const {Client} = require("ssh2")
+const metricsRouter = require('./metrics');
+const { log } = require("node:console");
+
 
 const app = express();
 const server = http.createServer(app);
@@ -38,6 +41,8 @@ app.use(express.urlencoded({ extended: true }));
 app.get("/", (req, res) => {
     res.send("Rcon");
 });
+
+app.use('/api/internal', metricsRouter);
 
 app.post("/auth", async (req,res)=>{
     const {type,rover_id,rover_secret,webapp_id, webapp_secret} = req.body
